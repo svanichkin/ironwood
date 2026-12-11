@@ -23,14 +23,21 @@ type DebugSessionInfo struct {
 }
 
 func (d *Debug) GetSessions() (infos []DebugSessionInfo) {
+	var sessions []*sessionInfo
 	phony.Block(&d.pc.sessions, func() {
 		for key, session := range d.pc.sessions.sessions {
 			var info DebugSessionInfo
 			info.Key = append(info.Key, key[:]...)
-			info.Uptime = time.Since(session.since)
-			info.RX, info.TX = session.rx, session.tx
 			infos = append(infos, info)
+			sessions = append(sessions, session)
 		}
 	})
+	// The counters belong to each session's own actor: read them there.
+	for i, session := range sessions {
+		phony.Block(session, func() {
+			infos[i].Uptime = time.Since(session.since)
+			infos[i].RX, infos[i].TX = session.rx, session.tx
+		})
+	}
 	return
 }

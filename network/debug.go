@@ -73,6 +73,7 @@ func (d *Debug) GetPeers() (infos []DebugPeerInfo) {
 			costs[p] = d.c.router._getCost(p)
 		}
 	})
+	var ps []*peer
 	phony.Block(&d.c.peers, func() {
 		for _, peers := range d.c.peers.peers {
 			for peer := range peers {
@@ -82,13 +83,19 @@ func (d *Debug) GetPeers() (infos []DebugPeerInfo) {
 				info.Key = append(info.Key[:0], peer.key[:]...)
 				info.Priority = peer.prio
 				info.Conn = peer.conn
-				if rtt := peer.srrt.Sub(peer.srst).Round(time.Millisecond / 100); rtt > 0 {
-					info.Latency = rtt
-				}
 				infos = append(infos, info)
+				ps = append(ps, peer)
 			}
 		}
 	})
+	// The sigReq/sigRes times belong to each peer's own actor: read them there.
+	for i, peer := range ps {
+		phony.Block(peer, func() {
+			if rtt := peer.srrt.Sub(peer.srst).Round(time.Millisecond / 100); rtt > 0 {
+				infos[i].Latency = rtt
+			}
+		})
+	}
 	return
 }
 
